@@ -1,12 +1,20 @@
-const { Post, Tag } = require('../models')
+const { Post, Tag } = require('../models');
+const { post } = require('../models/Comment');
 
 async function create(req, res, next) {
   const {title, body, tags} = req.body
   // TODO: create a new post
   // if there is no title or body, return a 400 status
   // omitting tags is OK
+  if (!title || !body) return res.status(400).json({error: 'Title and body are required'});
   // create a new post using title, body, and tags
+  try {
+    const newPost = await Post.create({title, body, tags});
   // return the new post as json and a 200 status
+    res.status(200).json(newPost);
+  } catch (err) {
+    next(err);
+  }
 }
 
 // should render HTML
@@ -16,6 +24,9 @@ async function get(req, res) {
     // TODO: Find a single post
     // find a single post by slug and populate 'tags'
     // you will need to use .lean() or .toObject()
+    let post = await Post.findOne({slug}).populate('tags').lean();
+    if (!post) return res.status(404).send('Post not found');
+    
     post.createdAt = new Date(post.createdAt).toLocaleString('en-US', {
       month: '2-digit',
       day: '2-digit',
@@ -78,8 +89,17 @@ async function update(req, res) {
     // TODO: update a post
     // if there is no title or body, return a 400 status
     // omitting tags is OK
+    if (!title || !body) return res.status(400).json({error: 'Title and body are required'});
     // find and update the post with the title, body, and tags
+    const updatedPost = await Post.findByIdAndUpdate(
+      postId,
+      {title,
+       body,
+       tags},
+      {new: true, runValidators: true}
+    );
     // return the updated post as json
+    res.status(200).json(updatedPost);
   } catch(err) {
     res.status(500).send(err.message)
   }
@@ -88,7 +108,15 @@ async function update(req, res) {
 async function remove(req, res, next) {
   const postId = req.params.id
   // TODO: Delete a post
-  // delete post by id, return a 200 status
+  // delete post by id
+  try {
+    const deletedPost = await Post.findByIdAndDelete(postId);
+    if (!deletedPost) return res.status(404).json({error: 'Post not found'});
+  // return a 200 status
+  res.status(200).json({message: 'Post deleted successfully'});
+  } catch (err) {
+    next(err);
+  }
 }
 
 module.exports = {
